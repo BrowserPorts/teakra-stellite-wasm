@@ -17,6 +17,7 @@ option(TEAKRA_WARNINGS_AS_ERRORS "Warnings as errors" ${MASTER_PROJECT})
 option(TEAKRA_BUILD_TOOLS "Build tools" ${MASTER_PROJECT})
 cmake_dependent_option(TEAKRA_BUILD_UNIT_TESTS "Build unit tests" "${MASTER_PROJECT}" "BUILD_TESTING" OFF)
 option(TEAKRA_RUN_TESTS "Run Teakra accuracy tests" OFF)
+option(TEAKRA_NATIVE_EXECUTION_BACKEND "Link the native reference execution backend" ON)
 
 # Set hard requirements for C++
 set(CMAKE_CXX_STANDARD 17)

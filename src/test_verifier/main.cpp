@@ -3,8 +3,9 @@
 #include <iomanip>
 #include <memory>
 #include <teakra/disassembler.h>
+#include "register.h"
 #include "../core_timing.h"
-#include "../interpreter.h"
+#include "../execution_backend.h"
 #include "../memory_interface.h"
 #include "../shared_memory.h"
 #include "../test.h"
@@ -35,7 +36,7 @@ int main(int argc, char** argv) {
     Teakra::MemoryInterfaceUnit miu;
     Teakra::MemoryInterface memory_interface{shared_memory, miu};
     Teakra::RegisterState regs;
-    Teakra::Interpreter interpreter(core_timing, regs, memory_interface);
+    Teakra::Execution interpreter(core_timing, regs, memory_interface);
 
     int i = 0;
     int passed = 0;

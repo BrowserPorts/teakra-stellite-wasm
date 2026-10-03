@@ -20,6 +20,9 @@ add_library(teakra
     timer.cpp
     timer.h
     icu.h
+    execution_backend.cpp
+    execution_backend.h
+    instruction_exception.h
     instruction_semantics.h
     interpreter.h
     matcher.h
@@ -37,6 +40,10 @@ add_library(teakra
     test_generator.cpp
     test_generator.h
 )
+
+if(TEAKRA_NATIVE_EXECUTION_BACKEND)
+    target_sources(teakra PRIVATE execution_native.cpp)
+endif()
 
 create_target_directory_groups(teakra)
 

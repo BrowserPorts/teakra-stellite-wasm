@@ -1,4 +1,4 @@
-#include "interpreter.h"
+#include "execution_backend.h"
 #include "processor.h"
 #include "register.h"
 
@@ -6,10 +6,10 @@ namespace Teakra {
 
 struct Processor::Impl {
     Impl(CoreTiming& core_timing, MemoryInterface& memory_interface)
-        : core_timing(core_timing), interpreter(core_timing, regs, memory_interface) {}
+        : core_timing(core_timing), execution(core_timing, regs, memory_interface) {}
     CoreTiming& core_timing;
     RegisterState regs;
-    Interpreter interpreter;
+    Execution execution;
 };
 
 Processor::Processor(CoreTiming& core_timing, MemoryInterface& memory_interface)
@@ -21,14 +21,14 @@ void Processor::Reset() {
 }
 
 void Processor::Run(unsigned cycles) {
-    impl->interpreter.Run(cycles);
+    impl->execution.Run(cycles);
 }
 
 void Processor::SignalInterrupt(u32 i) {
-    impl->interpreter.SignalInterrupt(i);
+    impl->execution.SignalInterrupt(i);
 }
 void Processor::SignalVectoredInterrupt(u32 address, bool context_switch) {
-    impl->interpreter.SignalVectoredInterrupt(address, context_switch);
+    impl->execution.SignalVectoredInterrupt(address, context_switch);
 }
 
 Teakra::RegisterState& Processor::GetRegisterState() {

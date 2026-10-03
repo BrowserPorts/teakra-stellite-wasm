@@ -6,15 +6,11 @@
 #include <utility>
 #include "bit.h"
 #include "crash.h"
+#include "instruction_exception.h"
 #include "operand.h"
 #include "register.h"
 
 namespace Teakra {
-
-class UnimplementedException : public std::runtime_error {
-public:
-    UnimplementedException() : std::runtime_error("unimplemented") {}
-};
 
 // Opcode semantics shared by execution backends with their own memory access policy.
 template <typename Memory>

@@ -1,7 +1,8 @@
 #include <memory>
 #include <catch.hpp>
+#include "register.h"
 #include "../src/core_timing.h"
-#include "../src/interpreter.h"
+#include "../src/execution_backend.h"
 #include "../src/memory_interface.h"
 #include "../src/shared_memory.h"
 
@@ -11,7 +12,7 @@ TEST_CASE("Cycle accuracy", "[interpreter]") {
     Teakra::MemoryInterfaceUnit miu;
     Teakra::MemoryInterface memory_interface{shared_memory, miu};
     Teakra::RegisterState regs;
-    Teakra::Interpreter interpreter(core_timing, regs, memory_interface);
+    Teakra::Execution interpreter(core_timing, regs, memory_interface);
 
     regs.pc = 0;
     regs.a[0] = 0;
@@ -32,11 +33,11 @@ TEST_CASE("Cycle accuracy", "[interpreter]") {
     memory_interface.ProgramWrite(0x1010, 0x57F0); // brr -1
 
     class InterruptGenerator : public Teakra::CoreTiming::Callbacks {
-        Teakra::Interpreter& interpreter;
+        Teakra::Execution& interpreter;
         u64 counter = 0;
 
     public:
-        InterruptGenerator(Teakra::Interpreter& interpreter) : interpreter(interpreter) {}
+        InterruptGenerator(Teakra::Execution& interpreter) : interpreter(interpreter) {}
 
         void SetCounter(u64 new_counter) {
             counter = new_counter;
