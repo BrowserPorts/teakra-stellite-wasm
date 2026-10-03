@@ -54,6 +54,8 @@ struct VisitorFunction {
 
 template <typename V, u16 expected, typename... OperandAtT>
 struct MatcherCreator {
+    using matcher_type = Matcher<V>;
+
     template <typename OperandListT>
     struct Proxy;
 
@@ -67,6 +69,26 @@ struct MatcherCreator {
             return (visitor.*func)(OperandAtTs::Extract(opcode, expansion)...);
         }
     };
+
+    template <F func, typename OperandListT>
+    struct BoundProxy;
+
+    template <F func, typename... OperandAtTs>
+    struct BoundProxy<func, OperandList<OperandAtTs...>> {
+        auto operator()(V& visitor, [[maybe_unused]] u16 opcode,
+                        [[maybe_unused]] u16 expansion) const {
+            return (visitor.*func)(OperandAtTs::Extract(opcode, expansion)...);
+        }
+    };
+
+    template <F func>
+    static Matcher<V> Create(const char* name) {
+        static_assert(NoOverlap<u16, expected, OperandAtT::Mask...>, "Error");
+        constexpr u16 mask = (~OperandAtT::Mask & ... & 0xFFFF);
+        constexpr bool expanded = (OperandAtT::NeedExpansion || ...);
+        return Matcher<V>(name, mask, expected, expanded,
+                          BoundProxy<func, typename FilterOperand<OperandAtT...>::result>{});
+    }
 
     static Matcher<V> Create(const char* name, F func) {
         // Operands shouldn't overlap each other, nor overlap with the expected ones
@@ -87,11 +109,11 @@ struct RejectorCreator {
 
 // clang-format off
 
-template <typename V>
-std::vector<Matcher<V>> GetDecodeTable() {
+template <typename V, template <typename, u16, typename...> class Creator = MatcherCreator>
+std::vector<typename Creator<V, 0>::matcher_type> GetDecodeTable() {
     return {
 
-#define INST(name, ...) MatcherCreator<V, __VA_ARGS__>::Create(#name, &V::name)
+#define INST(name, ...) Creator<V, __VA_ARGS__>::template Create<static_cast<typename Creator<V, __VA_ARGS__>::F>(&V::name)>(#name)
 #define EXCEPT(...) Except(RejectorCreator<__VA_ARGS__>::rejector)
 
     // <<< Misc >>>

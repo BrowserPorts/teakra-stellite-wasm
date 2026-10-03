@@ -8,9 +8,11 @@
 namespace Teakra {
 
 class Interpreter : public InstructionSemantics<MemoryInterface> {
+    using Semantics = InstructionSemantics<MemoryInterface>;
+
 public:
     Interpreter(CoreTiming& core_timing, RegisterState& regs, MemoryInterface& mem)
-        : InstructionSemantics(regs, mem), core_timing(core_timing) {}
+        : Semantics(regs, mem), core_timing(core_timing) {}
 
     void Run(u64 cycles) {
         idle = false;
@@ -113,7 +115,7 @@ private:
     std::atomic<bool> vinterrupt_pending{false};
     std::atomic<bool> vinterrupt_context_switch;
     std::atomic<u32> vinterrupt_address;
-    const std::vector<Matcher<Interpreter>> decoders = GetDecoderTable<Interpreter>();
+    const std::vector<Matcher<Semantics>> decoders = GetDecoderTable<Semantics>();
 };
 
 } // namespace Teakra
