@@ -617,7 +617,8 @@ public:
         u16 i = RnAddressAndModify(ui, si);
         u16 j = RnAddressAndModify(uj, sj);
         u64 high = SignExtend<16, u64>(mem.DataRead(j)) + SignExtend<16, u64>(mem.DataRead(i));
-        u16 low = mem.DataRead(OffsetAddress(uj, j, oj)) + mem.DataRead(OffsetAddress(ui, i, oi));
+        u16 low = mem.DataRead(OffsetAddress(uj, j, oj, MemoryAccess::Read)) +
+                  mem.DataRead(OffsetAddress(ui, i, oi, MemoryAccess::Read));
         u64 result = (high << 16) | low;
         SetAcc(b.GetName(), result);
     }
@@ -628,7 +629,8 @@ public:
         u16 i = RnAddressAndModify(ui, si);
         u16 j = RnAddressAndModify(uj, sj);
         u64 high = SignExtend<16, u64>(mem.DataRead(j)) + SignExtend<16, u64>(mem.DataRead(i));
-        u16 low = mem.DataRead(OffsetAddress(uj, j, oj)) - mem.DataRead(OffsetAddress(ui, i, oi));
+        u16 low = mem.DataRead(OffsetAddress(uj, j, oj, MemoryAccess::Read)) -
+                  mem.DataRead(OffsetAddress(ui, i, oi, MemoryAccess::Read));
         u64 result = (high << 16) | low;
         SetAcc(b.GetName(), result);
     }
@@ -639,7 +641,8 @@ public:
         u16 i = RnAddressAndModify(ui, si);
         u16 j = RnAddressAndModify(uj, sj);
         u64 high = SignExtend<16, u64>(mem.DataRead(j)) - SignExtend<16, u64>(mem.DataRead(i));
-        u16 low = mem.DataRead(OffsetAddress(uj, j, oj)) + mem.DataRead(OffsetAddress(ui, i, oi));
+        u16 low = mem.DataRead(OffsetAddress(uj, j, oj, MemoryAccess::Read)) +
+                  mem.DataRead(OffsetAddress(ui, i, oi, MemoryAccess::Read));
         u64 result = (high << 16) | low;
         SetAcc(b.GetName(), result);
     }
@@ -650,7 +653,8 @@ public:
         u16 i = RnAddressAndModify(ui, si);
         u16 j = RnAddressAndModify(uj, sj);
         u64 high = SignExtend<16, u64>(mem.DataRead(j)) - SignExtend<16, u64>(mem.DataRead(i));
-        u16 low = mem.DataRead(OffsetAddress(uj, j, oj)) - mem.DataRead(OffsetAddress(ui, i, oi));
+        u16 low = mem.DataRead(OffsetAddress(uj, j, oj, MemoryAccess::Read)) -
+                  mem.DataRead(OffsetAddress(ui, i, oi, MemoryAccess::Read));
         u64 result = (high << 16) | low;
         SetAcc(b.GetName(), result);
     }
@@ -660,7 +664,7 @@ public:
         auto o = GetArOffset(as);
         u16 address = RnAddressAndModify(u, s);
         u64 high = SignExtend<16, u64>(mem.DataRead(address)) + SignExtend<16, u64>(regs.sv);
-        u16 low = mem.DataRead(OffsetAddress(u, address, o)) - regs.sv;
+        u16 low = mem.DataRead(OffsetAddress(u, address, o, MemoryAccess::Read)) - regs.sv;
         u64 result = (high << 16) | low;
         SetAcc(b.GetName(), result);
     }
@@ -670,7 +674,7 @@ public:
         auto o = GetArOffset(as);
         u16 address = RnAddressAndModify(u, s);
         u64 high = SignExtend<16, u64>(mem.DataRead(address)) - SignExtend<16, u64>(regs.sv);
-        u16 low = mem.DataRead(OffsetAddress(u, address, o)) + regs.sv;
+        u16 low = mem.DataRead(OffsetAddress(u, address, o, MemoryAccess::Read)) + regs.sv;
         u64 result = (high << 16) | low;
         SetAcc(b.GetName(), result);
     }
@@ -682,7 +686,7 @@ public:
         u16 i = RnAddressAndModify(ui, si);
         u16 j = RnAddressAndModify(uj, sj);
         u64 high = SignExtend<16, u64>(mem.DataRead(i)) - SignExtend<16, u64>(regs.sv);
-        u16 low = mem.DataRead(OffsetAddress(ui, i, oi)) + regs.sv;
+        u16 low = mem.DataRead(OffsetAddress(ui, i, oi, MemoryAccess::Read)) + regs.sv;
         u64 result = (high << 16) | low;
         SetAcc(b.GetName(), result);
         regs.sv = mem.DataRead(j);
@@ -695,7 +699,7 @@ public:
         u16 i = RnAddressAndModify(ui, si);
         u16 j = RnAddressAndModify(uj, sj);
         u64 high = SignExtend<16, u64>(mem.DataRead(j)) - SignExtend<16, u64>(regs.sv);
-        u16 low = mem.DataRead(OffsetAddress(uj, j, oj)) + regs.sv;
+        u16 low = mem.DataRead(OffsetAddress(uj, j, oj, MemoryAccess::Read)) + regs.sv;
         u64 result = (high << 16) | low;
         SetAcc(b.GetName(), result);
         regs.sv = mem.DataRead(i);
@@ -708,7 +712,7 @@ public:
         u16 i = RnAddressAndModify(ui, si);
         u16 j = RnAddressAndModify(uj, sj);
         u64 high = SignExtend<16, u64>(mem.DataRead(i)) + SignExtend<16, u64>(regs.sv);
-        u16 low = mem.DataRead(OffsetAddress(ui, i, oi)) - regs.sv;
+        u16 low = mem.DataRead(OffsetAddress(ui, i, oi, MemoryAccess::Read)) - regs.sv;
         u64 result = (high << 16) | low;
         u16 exchange = (u16)(GetAndSatAccNoFlag(b.GetName()) & 0xFFFF);
         SetAcc(b.GetName(), result);
@@ -722,7 +726,7 @@ public:
         u16 i = RnAddressAndModify(ui, si);
         u16 j = RnAddressAndModify(uj, sj);
         u64 high = SignExtend<16, u64>(mem.DataRead(j)) + SignExtend<16, u64>(regs.sv);
-        u16 low = mem.DataRead(OffsetAddress(uj, j, oj)) - regs.sv;
+        u16 low = mem.DataRead(OffsetAddress(uj, j, oj, MemoryAccess::Read)) - regs.sv;
         u64 result = (high << 16) | low;
         u16 exchange = (u16)(GetAndSatAccNoFlag(b.GetName()) & 0xFFFF);
         SetAcc(b.GetName(), result);
@@ -1946,7 +1950,7 @@ public:
         u16 h = (value >> 16) & 0xFFFF;
         u16 unit = GetArRnUnit(b);
         u16 address = RnAddressAndModify(unit, GetArStep(bs));
-        u16 address2 = OffsetAddress(unit, address, GetArOffset(bs));
+        u16 address2 = OffsetAddress(unit, address, GetArOffset(bs), MemoryAccess::Write);
         // NOTE: keep the write order exactly like this.
         mem.DataWrite(address2, l);
         mem.DataWrite(address, h);
@@ -1957,7 +1961,7 @@ public:
         u16 h = (value >> 16) & 0xFFFF;
         u16 unit = GetArRnUnit(b);
         u16 address = RnAddressAndModify(unit, GetArStep(bs));
-        u16 address2 = OffsetAddress(unit, address, GetArOffset(bs));
+        u16 address2 = OffsetAddress(unit, address, GetArOffset(bs), MemoryAccess::Write);
         // NOTE: keep the write order exactly like this.
         mem.DataWrite(address2, l);
         mem.DataWrite(address, h);
@@ -1965,7 +1969,7 @@ public:
     void mov2(ArRn2 a, ArStep2 as, Px b) {
         u16 unit = GetArRnUnit(a);
         u16 address = RnAddressAndModify(unit, GetArStep(as));
-        u16 address2 = OffsetAddress(unit, address, GetArOffset(as));
+        u16 address2 = OffsetAddress(unit, address, GetArOffset(as), MemoryAccess::Read);
         u16 l = mem.DataRead(address2);
         u16 h = mem.DataRead(address);
         u32 value = ((u32)h << 16) | l;
@@ -1977,7 +1981,7 @@ public:
         u16 h = (value >> 16) & 0xFFFF;
         u16 unit = GetArRnUnit(b);
         u16 address = RnAddressAndModify(unit, GetArStep(bs));
-        u16 address2 = OffsetAddress(unit, address, GetArOffset(bs));
+        u16 address2 = OffsetAddress(unit, address, GetArOffset(bs), MemoryAccess::Write);
         // NOTE: keep the write order exactly like this. The second one overrides the first one if
         // the offset is zero.
         mem.DataWrite(address2, l);
@@ -1986,7 +1990,7 @@ public:
     void mova(ArRn2 a, ArStep2 as, Ab b) {
         u16 unit = GetArRnUnit(a);
         u16 address = RnAddressAndModify(unit, GetArStep(as));
-        u16 address2 = OffsetAddress(unit, address, GetArOffset(as));
+        u16 address2 = OffsetAddress(unit, address, GetArOffset(as), MemoryAccess::Read);
         u16 l = mem.DataRead(address2);
         u16 h = mem.DataRead(address);
         u64 value = SignExtend<32, u64>(((u64)h << 16) | l);
@@ -2029,7 +2033,7 @@ public:
         u16 v = regs.y[0];
         u16 unit = GetArRnUnit(b);
         u16 ua = RnAddressAndModify(unit, GetArStep(bs));
-        u16 va = OffsetAddress(unit, ua, GetArOffset(bs));
+        u16 va = OffsetAddress(unit, ua, GetArOffset(bs), MemoryAccess::Write);
         // keep the order
         mem.DataWrite(va, v);
         mem.DataWrite(ua, u);
@@ -2074,7 +2078,7 @@ public:
         u16 v = (u16)((GetAndSatAccNoFlag(ay.GetName()) >> 16) & 0xFFFF);
         u16 unit = GetArRnUnit(b);
         u16 ua = RnAddressAndModify(unit, GetArStep(bs));
-        u16 va = OffsetAddress(unit, ua, GetArOffset(bs));
+        u16 va = OffsetAddress(unit, ua, GetArOffset(bs), MemoryAccess::Write);
         // keep the order
         mem.DataWrite(va, v);
         mem.DataWrite(ua, u);
@@ -2483,7 +2487,7 @@ public:
         app(b, SumBase::Acc, false, false, false, false);
         u16 unit = GetArRnUnit(a);
         u16 address0 = RnAddressAndModify(unit, GetArStep(as));
-        u16 address1 = OffsetAddress(unit, address0, GetArOffset(as));
+        u16 address1 = OffsetAddress(unit, address0, GetArOffset(as), MemoryAccess::Read);
         regs.x[0] = regs.y[0] = mem.DataRead(address0);
         regs.x[1] = regs.y[1] = mem.DataRead(address1);
         DoMultiplication(0, true, true);
@@ -2742,8 +2746,8 @@ public:
         u16 y = RnAddressAndModify(uj, sj, dmodj);
         regs.x[0] = mem.DataRead(x);
         regs.y[0] = mem.DataRead(y);
-        regs.x[1] = mem.DataRead(OffsetAddress(ui, x, oi, dmodi));
-        regs.y[1] = mem.DataRead(OffsetAddress(uj, y, oj, dmodj));
+        regs.x[1] = mem.DataRead(OffsetAddress(ui, x, oi, MemoryAccess::Read, dmodi));
+        regs.y[1] = mem.DataRead(OffsetAddress(uj, y, oj, MemoryAccess::Read, dmodj));
         DoMultiplication(0, x0_sign, y0_sign);
         DoMultiplication(1, x1_sign, y1_sign);
     }
@@ -2775,7 +2779,7 @@ public:
         u16 unit = GetArRnUnit(x);
         u16 address = RnAddressAndModify(unit, GetArStep(xs));
         regs.x[0] = mem.DataRead(address);
-        regs.x[1] = mem.DataRead(OffsetAddress(unit, address, GetArOffset(xs)));
+        regs.x[1] = mem.DataRead(OffsetAddress(unit, address, GetArOffset(xs), MemoryAccess::Read));
         DoMultiplication(0, x0_sign, y0_sign);
         DoMultiplication(1, x1_sign, y1_sign);
     }
@@ -2788,7 +2792,7 @@ public:
         u16 u_value = (u16)((GetAndSatAccNoFlag(u.GetName()) >> 16) & 0xFFFF);
         u16 v_value = (u16)((GetAndSatAccNoFlag(v.GetName()) >> 16) & 0xFFFF);
         // keep the order like this
-        mem.DataWrite(OffsetAddress(unit, address, GetArOffset(ws)), v_value);
+        mem.DataWrite(OffsetAddress(unit, address, GetArOffset(ws), MemoryAccess::Write), v_value);
         mem.DataWrite(address, u_value);
         ProductSum(base, a, sub_p0, p0_align, sub_p1, p1_align);
         std::swap(regs.x[0], regs.x[1]);
@@ -2804,7 +2808,7 @@ public:
         u16 u_value = (u16)((GetAndSatAccNoFlag(a) >> 16) & 0xFFFF);
         u16 v_value = (u16)((GetAndSatAccNoFlag(CounterAcc(a)) >> 16) & 0xFFFF);
         // keep the order like this
-        mem.DataWrite(OffsetAddress(unit, address, GetArOffset(ws)), v_value);
+        mem.DataWrite(OffsetAddress(unit, address, GetArOffset(ws), MemoryAccess::Write), v_value);
         mem.DataWrite(address, u_value);
         ProductSum(base, a, sub_p0, p0_align, sub_p1, p1_align);
         std::swap(regs.x[0], regs.x[1]);
@@ -3307,7 +3311,13 @@ private:
         return RnAddress(unit, RnAndModify(unit, step, dmod));
     }
 
-    u16 OffsetAddress(unsigned unit, u16 address, OffsetValue offset, bool dmod = false) {
+    enum class MemoryAccess {
+        Read,
+        Write,
+    };
+
+    u16 OffsetAddress(unsigned unit, u16 address, OffsetValue offset, MemoryAccess access,
+                      bool dmod = false) {
         if (offset == OffsetValue::Zero)
             return address;
         if (offset == OffsetValue::MinusOneDmod) {
@@ -3328,11 +3338,10 @@ private:
         } else { // OffsetValue::MinusOne
             if (!emod)
                 return address - 1;
-            ThrowUnimplemented();
-            // TODO: sometimes this would return two addresses,
-            // neither of which is the original Rn value.
-            // This only happens for memory writing, but not for memory reading.
-            // Might be some undefined behaviour.
+            if (access == MemoryAccess::Write) {
+                // Modulo decrement writes can affect two addresses. The read path wraps normally.
+                ThrowUnimplemented();
+            }
             if ((address & mask) == 0)
                 return address | mod;
             return address - 1;
