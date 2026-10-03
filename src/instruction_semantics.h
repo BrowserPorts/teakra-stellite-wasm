@@ -3,8 +3,6 @@
 #include <stdexcept>
 #include <tuple>
 #include <type_traits>
-#include <unordered_map>
-#include <unordered_set>
 #include <utility>
 #include "bit.h"
 #include "crash.h"
@@ -347,11 +345,17 @@ public:
     void alm(Alm op, Register a, Ax b) {
         u64 value;
         auto CheckBus40OperandAllowed = [op] {
-            static const std::unordered_set<AlmOp> allowed_instruction{
-                AlmOp::Or, AlmOp::And, AlmOp::Xor, AlmOp::Add, AlmOp::Cmp, AlmOp::Sub,
-            };
-            if (allowed_instruction.count(op.GetName()) == 0)
+            switch (op.GetName()) {
+            case AlmOp::Or:
+            case AlmOp::And:
+            case AlmOp::Xor:
+            case AlmOp::Add:
+            case AlmOp::Cmp:
+            case AlmOp::Sub:
+                return;
+            default:
                 throw UnimplementedException(); // weird effect. probably undefined
+            }
         };
         switch (a.GetName()) {
         // need more test
@@ -3511,18 +3515,43 @@ private:
         regs.pe[unit] = value >> 31;
     }
 
-    static RegName CounterAcc(RegName in) {
-        static std::unordered_map<RegName, RegName> map{
-            {RegName::a0, RegName::a1},   {RegName::a1, RegName::a0},
-            {RegName::b0, RegName::b1},   {RegName::b1, RegName::b0},
-            {RegName::a0l, RegName::a1l}, {RegName::a1l, RegName::a0l},
-            {RegName::b0l, RegName::b1l}, {RegName::b1l, RegName::b0l},
-            {RegName::a0h, RegName::a1h}, {RegName::a1h, RegName::a0h},
-            {RegName::b0h, RegName::b1h}, {RegName::b1h, RegName::b0h},
-            {RegName::a0e, RegName::a1e}, {RegName::a1e, RegName::a0e},
-            {RegName::b0e, RegName::b1e}, {RegName::b1e, RegName::b0e},
-        };
-        return map.at(in);
+    static constexpr RegName CounterAcc(RegName in) {
+        switch (in) {
+        case RegName::a0:
+            return RegName::a1;
+        case RegName::a1:
+            return RegName::a0;
+        case RegName::b0:
+            return RegName::b1;
+        case RegName::b1:
+            return RegName::b0;
+        case RegName::a0l:
+            return RegName::a1l;
+        case RegName::a1l:
+            return RegName::a0l;
+        case RegName::b0l:
+            return RegName::b1l;
+        case RegName::b1l:
+            return RegName::b0l;
+        case RegName::a0h:
+            return RegName::a1h;
+        case RegName::a1h:
+            return RegName::a0h;
+        case RegName::b0h:
+            return RegName::b1h;
+        case RegName::b1h:
+            return RegName::b0h;
+        case RegName::a0e:
+            return RegName::a1e;
+        case RegName::a1e:
+            return RegName::a0e;
+        case RegName::b0e:
+            return RegName::b1e;
+        case RegName::b1e:
+            return RegName::b0e;
+        default:
+            throw std::out_of_range("Unknown accumulator register");
+        }
     }
 };
 
