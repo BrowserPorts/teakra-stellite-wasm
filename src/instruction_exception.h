@@ -10,4 +10,6 @@ public:
     UnimplementedException() : std::runtime_error("unimplemented") {}
 };
 
+[[noreturn]] void ThrowUnimplemented();
+
 } // namespace Teakra

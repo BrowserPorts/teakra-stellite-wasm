@@ -158,7 +158,7 @@ public:
         SatAndSetAccAndFlag(d1, v); // only this one affects flags (except for fl)
     }
     void trap() {
-        throw UnimplementedException();
+        ThrowUnimplemented();
     }
 
     void DoMultiplication(u32 unit, bool x_sign, bool y_sign) {
@@ -350,7 +350,7 @@ public:
             case AlmOp::Sub:
                 return;
             default:
-                throw UnimplementedException(); // weird effect. probably undefined
+                ThrowUnimplemented(); // weird effect. probably undefined
             }
         };
         switch (a.GetName()) {
@@ -503,7 +503,7 @@ public:
         if (b.GetName() == RegName::p) {
             bv = (u16)(ProductToBus40(Px{0}) >> 16);
         } else if (b.GetName() == RegName::a0 || b.GetName() == RegName::a1) {
-            throw UnimplementedException(); // weird effect;
+            ThrowUnimplemented(); // weird effect;
         } else {
             bv = RegToBus16(b.GetName());
         }
@@ -1083,7 +1083,7 @@ public:
         }
     }
     void retd() {
-        throw UnimplementedException();
+        ThrowUnimplemented();
     }
     void reti(Cond c) {
         if (regs.ConditionPass(c)) {
@@ -3328,7 +3328,7 @@ private:
         } else { // OffsetValue::MinusOne
             if (!emod)
                 return address - 1;
-            throw UnimplementedException();
+            ThrowUnimplemented();
             // TODO: sometimes this would return two addresses,
             // neither of which is the original Rn value.
             // This only happens for memory writing, but not for memory reading.

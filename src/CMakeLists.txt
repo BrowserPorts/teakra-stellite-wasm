@@ -22,6 +22,7 @@ add_library(teakra
     icu.h
     execution_backend.cpp
     execution_backend.h
+    instruction_exception.cpp
     instruction_exception.h
     instruction_semantics.h
     interpreter.h
