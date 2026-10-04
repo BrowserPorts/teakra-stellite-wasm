@@ -3338,12 +3338,13 @@ private:
         } else { // OffsetValue::MinusOne
             if (!emod)
                 return address - 1;
-            if (access == MemoryAccess::Write) {
-                // Modulo decrement writes can affect two addresses. The read path wraps normally.
-                ThrowUnimplemented();
-            }
-            if ((address & mask) == 0)
+            if ((address & mask) == 0) {
+                if (access == MemoryAccess::Write) {
+                    // Wraparound writes can redirect both destination addresses.
+                    ThrowUnimplemented();
+                }
                 return address | mod;
+            }
             return address - 1;
         }
     }
