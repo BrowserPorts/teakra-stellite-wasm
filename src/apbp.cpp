@@ -1,5 +1,6 @@
 #include <array>
 #include <atomic>
+#include <memory>
 #include <mutex>
 #include <utility>
 #include "apbp.h"
@@ -13,15 +14,18 @@ public:
     }
 
     void Send(u16 data) {
+        std::shared_ptr<const std::function<void()>> notify;
         {
             std::lock_guard lock(mutex);
             ready = true;
             this->data = data;
             if (disable_interrupt)
                 return;
+            notify = handler;
         }
-        if (handler)
-            handler();
+        // Callbacks can receive from this channel, so dispatch outside the lock.
+        if (notify)
+            (*notify)();
     }
     u16 Recv() {
         std::lock_guard lock(mutex);
@@ -41,12 +45,21 @@ public:
         return disable_interrupt;
     }
     void SetDisableInterrupt(u16 v) {
+        std::lock_guard lock(mutex);
         disable_interrupt = v;
     }
 
-    std::function<void()> handler;
+    void SetHandler(std::function<void()> handler) {
+        auto next = handler ? std::make_shared<const std::function<void()>>(std::move(handler))
+                            : nullptr;
+        {
+            std::lock_guard lock(mutex);
+            this->handler.swap(next);
+        }
+    }
 
 private:
+    std::shared_ptr<const std::function<void()>> handler;
     bool ready = false;
     u16 data = 0;
     u16 disable_interrupt = 0;
@@ -103,7 +116,7 @@ void Apbp::SetDisableInterrupt(unsigned channel, u16 v) {
 }
 
 void Apbp::SetDataHandler(unsigned channel, std::function<void()> handler) {
-    impl->data_channels[channel].handler = std::move(handler);
+    impl->data_channels[channel].SetHandler(std::move(handler));
 }
 
 void Apbp::SetSemaphore(u16 bits) {
