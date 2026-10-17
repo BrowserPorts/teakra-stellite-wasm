@@ -4,6 +4,7 @@
 #include <utility>
 #include <queue>
 #include "common_types.h"
+#include "state_archive.h"
 
 namespace Teakra {
 
@@ -25,6 +26,10 @@ public:
         Read = 0,
         Write = 1,
     };
+
+    void Serialize(StateArchive& ar) {
+        ar(busy_flag, channels);
+    }
 
     void Reset();
 
@@ -86,6 +91,10 @@ private:
 
         std::queue<u32> burst_queue;
         u32 write_burst_start = 0;
+        void Serialize(StateArchive& ar) {
+            ar(unit_size, burst_size, direction, dma_channel, burst_queue, write_burst_start);
+        }
+
         unsigned GetBurstSize();
     };
     std::array<Channel, 3> channels;

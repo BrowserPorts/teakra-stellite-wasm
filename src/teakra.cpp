@@ -11,6 +11,7 @@
 #include "processor.h"
 #include "register.h"
 #include "shared_memory.h"
+#include "state_archive.h"
 #include "teakra/teakra.h"
 #include "timer.h"
 
@@ -50,6 +51,17 @@ struct Teakra::Impl {
         dma.SetInterruptHandler([this]() { icu.TriggerSingle(0xF); });
     }
 
+    void Serialize(StateArchive& ar) {
+        std::array<u8, 8> magic{'T', 'E', 'A', 'K', 'S', 'T', 'A', 'T'};
+        const auto expected_magic = magic;
+        u32 version = 1;
+        ar(magic, version);
+        if (magic != expected_magic || version != 1)
+            throw std::invalid_argument("Unsupported DSP snapshot format");
+        ar(shared_memory, miu, icu, apbp_from_cpu, apbp_from_dsp, timer, ahbm, dma, btdmp, mmio,
+           processor);
+    }
+
     void Reset() {
         std::memset(shared_memory.raw, 0, DspMemorySize);
         miu.Reset();
@@ -67,6 +79,26 @@ struct Teakra::Impl {
 
 Teakra::Teakra(const UserConfig& config) : impl(std::make_unique<Impl>(config.dsp_memory)) {}
 Teakra::~Teakra() = default;
+
+std::vector<std::uint8_t> Teakra::SaveState() {
+    std::vector<u8> state;
+    StateArchive ar(state);
+    impl->Serialize(ar);
+    return state;
+}
+
+void Teakra::LoadState(const std::vector<std::uint8_t>& state) {
+    // Validate the entire payload before changing live state or externally owned RAM.
+    {
+        Impl validation(nullptr);
+        StateArchive ar(state);
+        validation.Serialize(ar);
+        ar.Finish();
+    }
+    StateArchive ar(state);
+    impl->Serialize(ar);
+    ar.Finish();
+}
 
 void Teakra::Reset() {
     impl->Reset();

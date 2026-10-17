@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <vector>
 
 namespace Teakra {
 struct RegisterState;
@@ -33,6 +34,10 @@ public:
     ~Teakra();
 
     void Reset();
+
+    // Stop execution while capturing or restoring state. Host callbacks remain bound locally.
+    std::vector<std::uint8_t> SaveState();
+    void LoadState(const std::vector<std::uint8_t>& state);
 
     uint8_t* GetDspMemory();
     const uint8_t* GetDspMemory() const;

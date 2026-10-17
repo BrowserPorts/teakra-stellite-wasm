@@ -7,6 +7,7 @@
 #include "../../../src/common_types.h"
 #include "../../../src/crash.h"
 #include "../../../src/operand.h"
+#include "../../../src/state_archive.h"
 
 namespace Teakra {
 
@@ -33,6 +34,10 @@ struct RegisterState {
         u32 start = 0;
         u32 end = 0;
         u16 lc = 0;
+
+        void Serialize(StateArchive& ar) {
+            ar(start, end, lc);
+        }
     };
 
     std::array<BlockRepeatFrame, 4> bkrep_stack;
@@ -177,6 +182,10 @@ struct RegisterState {
             self->*origin = shadow;
         }
 
+        void Serialize(StateArchive& ar) {
+            ar(shadow);
+        }
+
     private:
         u16 shadow = 0;
     };
@@ -189,6 +198,10 @@ struct RegisterState {
         }
         void Restore(RegisterState* self) {
             self->*origin = shadow;
+        }
+
+        void Serialize(StateArchive& ar) {
+            ar(shadow);
         }
 
     private:
@@ -204,6 +217,9 @@ struct RegisterState {
         void Restore(RegisterState* self) {
             (ShadowRegisters::Restore(self), ...);
         }
+        void Serialize(StateArchive& ar) {
+            (ShadowRegisters::Serialize(ar), ...);
+        }
     };
 
     template <u16 RegisterState::* origin>
@@ -211,6 +227,10 @@ struct RegisterState {
     public:
         void Swap(RegisterState* self) {
             std::swap(self->*origin, shadow);
+        }
+
+        void Serialize(StateArchive& ar) {
+            ar(shadow);
         }
 
     private:
@@ -224,6 +244,10 @@ struct RegisterState {
             std::swap(self->*origin, shadow);
         }
 
+        void Serialize(StateArchive& ar) {
+            ar(shadow);
+        }
+
     private:
         std::array<u16, size> shadow{};
     };
@@ -233,6 +257,9 @@ struct RegisterState {
     public:
         void Swap(RegisterState* self) {
             (ShadowSwapRegisters::Swap(self), ...);
+        }
+        void Serialize(StateArchive& ar) {
+            (ShadowSwapRegisters::Serialize(ar), ...);
         }
     };
 
@@ -283,8 +310,12 @@ struct RegisterState {
             std::swap(self->aroffset[index * 2 + 1], offsetj);
         }
 
+        void Serialize(StateArchive& ar) {
+            ar(rni, rnj, stepi, stepj, offseti, offsetj);
+        }
+
     private:
-        u16 rni, rnj, stepi, stepj, offseti, offsetj;
+        u16 rni = 0, rnj = 0, stepi = 0, stepj = 0, offseti = 0, offsetj = 0;
     };
 
     template <unsigned index>
@@ -299,8 +330,12 @@ struct RegisterState {
             std::swap(self->arpoffsetj[index], offsetj);
         }
 
+        void Serialize(StateArchive& ar) {
+            ar(rni, rnj, stepi, stepj, offseti, offsetj);
+        }
+
     private:
-        u16 rni, rnj, stepi, stepj, offseti, offsetj;
+        u16 rni = 0, rnj = 0, stepi = 0, stepj = 0, offseti = 0, offsetj = 0;
     };
 
     ShadowSwapAr<0> shadow_swap_ar0;
@@ -309,6 +344,17 @@ struct RegisterState {
     ShadowSwapArp<1> shadow_swap_arp1;
     ShadowSwapArp<2> shadow_swap_arp2;
     ShadowSwapArp<3> shadow_swap_arp3;
+
+    void Serialize(StateArchive& ar) {
+        ar(pc, prpage, cpc, repc, repcs, rep, crep, bcn, lp, bkrep_stack, a, b, a1s, b1s, ccnta,
+           sat, sata, s, sv, fz, fm, fn, fv, fe, fc0, fc1, flm, fvl, fr, vtr0, vtr1, x, y, hwm, p,
+           pe, ps, p0h_cbs, r, mixp, sp, page, pcmhi, r0b, r1b, r4b, r7b, stepi, stepj, modi, modj,
+           stepi0, stepj0, stepib, stepjb, modib, modjb, stepi0b, stepj0b, m, br, stp16, cmd, epi,
+           epj, arstep, arpstepi, arpstepj, aroffset, arpoffseti, arpoffsetj, arrn, arprni, arprnj,
+           ip, ipv, im, imv, ic, nimc, ie, ou, iu, ext, mod0_unk_const, shadow_registers,
+           shadow_swap_registers, shadow_swap_ar0, shadow_swap_ar1, shadow_swap_arp0,
+           shadow_swap_arp1, shadow_swap_arp2, shadow_swap_arp3);
+    }
 
     void ShadowStore() {
         shadow_registers.Store(this);

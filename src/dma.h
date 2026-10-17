@@ -3,6 +3,7 @@
 #include <functional>
 #include <utility>
 #include "common_types.h"
+#include "state_archive.h"
 
 namespace Teakra {
 
@@ -12,6 +13,10 @@ class Ahbm;
 class Dma {
 public:
     Dma(SharedMemory& shared_memory, Ahbm& ahbm) : shared_memory(shared_memory), ahbm(ahbm) {}
+
+    void Serialize(StateArchive& ar) {
+        ar(enable_channel, active_channel, channels);
+    }
 
     void Reset();
 
@@ -187,6 +192,13 @@ private:
         u16 counter0 = 0, counter1 = 0, counter2 = 0;
         u16 running = 0;
         u16 ahbm_channel = 0;
+
+        void Serialize(StateArchive& ar) {
+            ar(addr_src_low, addr_src_high, addr_dst_low, addr_dst_high, size0, size1, size2,
+               src_step0, dst_step0, src_step1, dst_step1, src_step2, dst_step2, src_space,
+               dst_space, dword_mode, y, z, current_src, current_dst, counter0, counter1, counter2,
+               running, ahbm_channel);
+        }
 
         void Start();
         void Tick(Dma& parent);

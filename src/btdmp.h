@@ -6,6 +6,7 @@
 #include <queue>
 #include "common_types.h"
 #include "core_timing.h"
+#include "state_archive.h"
 
 namespace Teakra {
 
@@ -13,6 +14,11 @@ class Btdmp : public CoreTiming::Callbacks {
 public:
     Btdmp(CoreTiming& core_timing);
     ~Btdmp();
+
+    void Serialize(StateArchive& ar) {
+        ar(transmit_clock_config, transmit_period, transmit_timer, transmit_enable, transmit_empty,
+           transmit_full, transmit_queue);
+    }
 
     void Reset();
 

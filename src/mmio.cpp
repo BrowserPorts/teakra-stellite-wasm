@@ -8,6 +8,7 @@
 #include "dma.h"
 #include "memory_interface.h"
 #include "mmio.h"
+#include "state_archive.h"
 #include "timer.h"
 
 namespace Teakra {
@@ -45,11 +46,19 @@ struct Cell {
     std::function<void(u16)> set;
     std::function<u16(void)> get;
     u16 index = 0;
+    std::shared_ptr<u16> storage;
+
+    void Serialize(StateArchive& ar) {
+        u16 raw = storage ? *storage : 0;
+        ar(raw);
+        if (ar.IsLoading() && storage)
+            *storage = raw;
+    }
 
     Cell(std::function<void(u16)> set, std::function<u16(void)> get)
         : set(std::move(set)), get(std::move(get)) {}
-    Cell() {
-        std::shared_ptr<u16> storage = std::make_shared<u16>(0);
+    Cell() : storage(std::make_shared<u16>(0)) {
+        const auto storage = this->storage;
         set = [storage, this](u16 value) {
             *storage = value;
             std::printf("MMIO: cell %04X set = %04X\n", index, value);
@@ -81,7 +90,8 @@ struct Cell {
 
     static Cell BitFieldCell(const std::vector<BitFieldSlot>& slots) {
         Cell cell({}, {});
-        std::shared_ptr<u16> storage = std::make_shared<u16>(0);
+        cell.storage = std::make_shared<u16>(0);
+        const auto storage = cell.storage;
         cell.set = [storage, slots](u16 value) {
             for (const auto& slot : slots) {
                 if (slot.set) {
@@ -350,6 +360,10 @@ MMIORegion::MMIORegion(MemoryInterfaceUnit& miu, ICU& icu, Apbp& apbp_from_cpu, 
 }
 
 MMIORegion::~MMIORegion() = default;
+
+void MMIORegion::Serialize(StateArchive& ar) {
+    ar(impl->cells);
+}
 
 u16 MMIORegion::Read(u16 addr) {
     u16 value = impl->cells[addr].get();

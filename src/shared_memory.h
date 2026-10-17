@@ -3,6 +3,7 @@
 #include <memory>
 #include <optional>
 #include "common_types.h"
+#include "state_archive.h"
 
 namespace Teakra {
 struct SharedMemory {
@@ -16,6 +17,10 @@ struct SharedMemory {
             own_memory = std::make_unique<std::array<u8, 0x80000>>();
             raw = own_memory->data();
         }
+    }
+
+    void Serialize(StateArchive& ar) {
+        ar.Bytes(raw, 0x80000);
     }
 
     u16 ReadWord(u32 word_address) const {

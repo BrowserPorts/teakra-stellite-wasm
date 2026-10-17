@@ -4,6 +4,7 @@
 #include <utility>
 #include "common_types.h"
 #include "core_timing.h"
+#include "state_archive.h"
 
 namespace Teakra {
 
@@ -17,6 +18,11 @@ public:
         FreeRunning = 2,
         EventCount = 3,
     };
+
+    void Serialize(StateArchive& ar) {
+        ar(update_mmio, pause, count_mode, scale, start_high, start_low, counter, counter_high,
+           counter_low);
+    }
 
     void Reset();
 

@@ -23,6 +23,13 @@ public:
         interpreter.SignalVectoredInterrupt(address, context_switch);
     }
 
+    ExecutionState CaptureState() const override {
+        return interpreter.CaptureState();
+    }
+    void RestoreState(const ExecutionState& state) override {
+        interpreter.RestoreState(state);
+    }
+
 private:
     Interpreter interpreter;
 };

@@ -4,10 +4,16 @@
 #include <mutex>
 #include <utility>
 #include "apbp.h"
+#include "state_archive.h"
 
 namespace Teakra {
 class DataChannel {
 public:
+    void Serialize(StateArchive& ar) {
+        std::lock_guard lock(mutex);
+        ar(ready, data, disable_interrupt);
+    }
+
     void Reset() {
         ready = false;
         data = 0;
@@ -75,6 +81,11 @@ public:
     mutable std::recursive_mutex semaphore_mutex;
     std::function<void()> semaphore_handler;
 
+    void Serialize(StateArchive& ar) {
+        std::lock_guard lock(semaphore_mutex);
+        ar(data_channels, semaphore, semaphore_mask, semaphore_master_signal);
+    }
+
     void Reset() {
         for (auto& c : data_channels)
             c.Reset();
@@ -86,6 +97,10 @@ public:
 
 Apbp::Apbp() : impl(new Impl) {}
 Apbp::~Apbp() = default;
+
+void Apbp::Serialize(StateArchive& ar) {
+    impl->Serialize(ar);
+}
 
 void Apbp::Reset() {
     impl->Reset();

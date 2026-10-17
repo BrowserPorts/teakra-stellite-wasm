@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "execution_backend.h"
+#include "state_archive.h"
 
 namespace Teakra {
 
@@ -19,6 +20,14 @@ void Execution::SignalInterrupt(u32 index) {
 
 void Execution::SignalVectoredInterrupt(u32 address, bool context_switch) {
     backend->SignalVectoredInterrupt(address, context_switch);
+}
+
+void Execution::Serialize(StateArchive& archive) {
+    auto state = backend->CaptureState();
+    archive(state.idle, state.interrupt_pending, state.vectored_pending,
+            state.vectored_context_switch, state.vectored_address);
+    if (archive.IsLoading())
+        backend->RestoreState(state);
 }
 
 } // namespace Teakra

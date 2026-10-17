@@ -8,6 +8,7 @@ namespace Teakra {
 
 class MemoryInterface;
 struct RegisterState;
+class StateArchive;
 
 class Processor {
 public:
@@ -20,6 +21,7 @@ public:
 
     RegisterState& GetRegisterState();
     const RegisterState& GetRegisterState() const;
+    void Serialize(StateArchive& archive);
 
 private:
     struct Impl;

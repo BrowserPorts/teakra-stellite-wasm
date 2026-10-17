@@ -1,6 +1,7 @@
 #include "execution_backend.h"
 #include "processor.h"
 #include "register.h"
+#include "state_archive.h"
 
 namespace Teakra {
 
@@ -37,6 +38,11 @@ Teakra::RegisterState& Processor::GetRegisterState() {
 
 const Teakra::RegisterState& Processor::GetRegisterState() const {
     return impl->regs;
+}
+
+void Processor::Serialize(StateArchive& archive) {
+    archive(impl->regs);
+    impl->execution.Serialize(archive);
 }
 
 } // namespace Teakra

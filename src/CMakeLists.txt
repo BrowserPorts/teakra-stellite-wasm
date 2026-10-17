@@ -36,6 +36,7 @@ add_library(teakra
     processor.cpp
     processor.h
     shared_memory.h
+    state_archive.h
     teakra.cpp
     test.h
     test_generator.cpp

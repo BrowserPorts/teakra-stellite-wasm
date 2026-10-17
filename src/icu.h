@@ -6,11 +6,17 @@
 #include <mutex>
 #include <utility>
 #include "common_types.h"
+#include "state_archive.h"
 
 namespace Teakra {
 
 class ICU {
 public:
+    void Serialize(StateArchive& ar) {
+        std::lock_guard lock(mutex);
+        ar(request, enabled, vectored_enabled, vector_low, vector_high, vector_context_switch);
+    }
+
     using IrqBits = std::bitset<16>;
     u16 GetRequest() const {
         std::lock_guard lock(mutex);
@@ -73,8 +79,8 @@ public:
         on_vectored_interrupt = std::move(vectored_interrupt);
     }
 
-    std::array<u16, 16> vector_low, vector_high;
-    std::array<u16, 16> vector_context_switch;
+    std::array<u16, 16> vector_low{}, vector_high{};
+    std::array<u16, 16> vector_context_switch{};
 
 private:
     std::function<void(u32)> on_interrupt;

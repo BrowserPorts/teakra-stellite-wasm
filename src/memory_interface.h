@@ -3,6 +3,7 @@
 #include <array>
 #include "common_types.h"
 #include "crash.h"
+#include "state_archive.h"
 
 namespace Teakra {
 
@@ -18,6 +19,10 @@ public:
     static constexpr u16 MMIOSize = 0x0800;
     static constexpr u32 DataMemoryOffset = 0x20000;
     static constexpr u32 DataMemoryBankSize = 0x10000;
+
+    void Serialize(StateArchive& ar) {
+        ar(x_page, y_page, z_page, x_size, y_size, page_mode, mmio_base);
+    }
 
     void Reset() {
         *this = MemoryInterfaceUnit();

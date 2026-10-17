@@ -3,11 +3,9 @@
 #include <iomanip>
 #include <memory>
 #include <teakra/disassembler.h>
+#include <teakra/teakra.h>
 #include "register.h"
-#include "../core_timing.h"
-#include "../execution_backend.h"
-#include "../memory_interface.h"
-#include "../shared_memory.h"
+#include "../instruction_exception.h"
 #include "../test.h"
 
 std::string Flag16ToString(u16 value, const char* symbols) {
@@ -31,12 +29,10 @@ int main(int argc, char** argv) {
         return -2;
     }
 
-    Teakra::CoreTiming core_timing;
-    Teakra::SharedMemory shared_memory;
-    Teakra::MemoryInterfaceUnit miu;
-    Teakra::MemoryInterface memory_interface{shared_memory, miu};
-    Teakra::RegisterState regs;
-    Teakra::Execution interpreter(core_timing, regs, memory_interface);
+    const bool restore_state = argc > 2 && std::string(argv[2]) == "--restore-state";
+    Teakra::Teakra dsp{Teakra::UserConfig{}};
+    auto& regs = dsp.GetRegisterState();
+    auto& memory_interface = dsp;
 
     int i = 0;
     int passed = 0;
@@ -83,10 +79,16 @@ int main(int argc, char** argv) {
         memory_interface.ProgramWrite(0, test_case.opcode);
         memory_interface.ProgramWrite(1, test_case.expand);
 
+        if (restore_state) {
+            const auto state = dsp.SaveState();
+            dsp.Reset();
+            dsp.LoadState(state);
+        }
+
         bool pass = true;
         bool skip = false;
         try {
-            interpreter.Run(1);
+            dsp.Run(1);
             auto Check40 = [&](const char* name, u64 expected, u64 actual) {
                 if (expected != actual) {
                     std::printf("Mismatch: %s: %010" PRIx64 " != %010" PRIx64 "\n", name,

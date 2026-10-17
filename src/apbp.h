@@ -5,12 +5,14 @@
 #include "common_types.h"
 
 namespace Teakra {
+class StateArchive;
 class Apbp {
 public:
     Apbp();
     ~Apbp();
 
     void Reset();
+    void Serialize(StateArchive& ar);
 
     void SendData(unsigned channel, u16 data);
     u16 RecvData(unsigned channel);
