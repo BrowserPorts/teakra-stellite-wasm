@@ -115,7 +115,7 @@ private:
     std::atomic<bool> vinterrupt_pending{false};
     std::atomic<bool> vinterrupt_context_switch;
     std::atomic<u32> vinterrupt_address;
-    const std::vector<Matcher<Semantics>> decoders = GetDecoderTable<Semantics>();
+    inline static const std::vector<Matcher<Semantics>> decoders = GetDecoderTable<Semantics>();
 };
 
 } // namespace Teakra
