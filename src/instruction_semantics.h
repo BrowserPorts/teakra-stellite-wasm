@@ -6,6 +6,7 @@
 #include <utility>
 #include "bit.h"
 #include "crash.h"
+#include "cycles.h"
 #include "instruction_exception.h"
 #include "operand.h"
 #include "register.h"
@@ -934,15 +935,19 @@ public:
     }
     void bkreprst(ArRn2 a) {
         RestoreBlockRepeat(regs.r[GetArRnUnit(a)]);
+        instruction_cycles = Cycles::BlockRepeatStoreRestore;
     }
     void bkreprst_memsp() {
         RestoreBlockRepeat(regs.sp);
+        instruction_cycles = Cycles::BlockRepeatStoreRestore;
     }
     void bkrepsto(ArRn2 a) {
         StoreBlockRepeat(regs.r[GetArRnUnit(a)]);
+        instruction_cycles = Cycles::BlockRepeatStoreRestore;
     }
     void bkrepsto_memsp() {
         StoreBlockRepeat(regs.sp);
+        instruction_cycles = Cycles::BlockRepeatStoreRestore;
     }
 
     void banke(BankFlags flags) {
@@ -1003,15 +1008,33 @@ public:
     void br(Address18_16 addr_low, Address18_2 addr_high, Cond cond) {
         if (regs.ConditionPass(cond)) {
             SetPC(Address32(addr_low, addr_high));
+            instruction_cycles = Cycles::BranchTaken;
+        } else {
+            extra_cycles = Cycles::NotTaken;
         }
     }
 
+    // Quirk: On hardware, if a taken brr is directly followed by the last instruction of a block
+    // repeat that still has iterations left, the brr does not jump to its target. Execution
+    // continues at the start of the loop instead, and the last instruction is skipped.
+    // The br instruction, a 2-word last instruction or a brr further from the end are not affected.
+    // Quirk: When such a brr is not taken, the last instruction runs but the loop does not go back.
+    // The loop state after that is unknown, so this case is not emulated yet.
     void brr(RelAddr7 addr, Cond cond) {
         if (regs.ConditionPass(cond)) {
+            instruction_cycles = Cycles::BranchTaken;
+            if (regs.lp && regs.bkrep_stack[regs.bcn - 1].end == regs.pc &&
+                regs.bkrep_stack[regs.bcn - 1].lc != 0) {
+                --regs.bkrep_stack[regs.bcn - 1].lc;
+                regs.pc = regs.bkrep_stack[regs.bcn - 1].start;
+                return;
+            }
             regs.pc += addr.Relative32(); // note: pc is the address of the NEXT instruction
             if (addr.Relative32() == 0xFFFFFFFF) {
                 idle = true;
             }
+        } else {
+            extra_cycles = Cycles::NotTaken;
         }
     }
 
@@ -1026,20 +1049,28 @@ public:
         if (regs.ConditionPass(cond)) {
             PushPC();
             SetPC(Address32(addr_low, addr_high));
+            instruction_cycles = Cycles::BranchTaken;
+        } else {
+            extra_cycles = Cycles::NotTaken;
         }
     }
     void calla(Axl a) {
         PushPC();
         SetPC(RegToBus16(a.GetName())); // use pcmhi?
+        instruction_cycles = Cycles::IndirectBranch;
     }
     void calla(Ax a) {
         PushPC();
         SetPC(GetAcc(a.GetName()) & 0x3FFFF); // no saturation ?
+        instruction_cycles = Cycles::IndirectBranch;
     }
     void callr(RelAddr7 addr, Cond cond) {
         if (regs.ConditionPass(cond)) {
             PushPC();
             regs.pc += addr.Relative32();
+            instruction_cycles = Cycles::BranchTaken;
+        } else {
+            extra_cycles = Cycles::NotTaken;
         }
     }
 
@@ -1084,6 +1115,9 @@ public:
     void ret(Cond c) {
         if (regs.ConditionPass(c)) {
             PopPC();
+            instruction_cycles = Cycles::ReturnTaken;
+        } else {
+            extra_cycles = Cycles::NotTaken;
         }
     }
     void retd() {
@@ -1093,6 +1127,9 @@ public:
         if (regs.ConditionPass(c)) {
             PopPC();
             regs.ie = 1;
+            instruction_cycles = Cycles::ReturnTaken;
+        } else {
+            extra_cycles = Cycles::NotTaken;
         }
     }
     void retic(Cond c) {
@@ -1100,6 +1137,9 @@ public:
             PopPC();
             regs.ie = 1;
             ContextRestore();
+            instruction_cycles = Cycles::ReturnTaken;
+        } else {
+            extra_cycles = Cycles::NotTaken;
         }
     }
     void retid() {
@@ -1111,6 +1151,7 @@ public:
     void rets(Imm8 a) {
         PopPC();
         regs.sp += a.Unsigned16();
+        instruction_cycles = Cycles::ReturnTaken;
     }
 
     void load_ps(Imm2 a) {
@@ -1537,17 +1578,20 @@ public:
         address |= (u32)regs.pcmhi << 16;
         u16 value = mem.ProgramRead(address);
         RegFromBus16(b.GetName(), value);
+        instruction_cycles = Cycles::ProgramReadToRegister;
     }
     void movp(Ax a, Register b) {
         u32 address = GetAcc(a.GetName()) & 0x3FFFF; // no saturation
         u16 value = mem.ProgramRead(address);
         RegFromBus16(b.GetName(), value);
+        instruction_cycles = Cycles::ProgramReadToRegister;
     }
     void movp(Rn a, StepZIDS as, R0123 b, StepZIDS bs) {
         u32 address_s = RnAddressAndModify(a.Index(), as.GetName());
         u16 address_d = RnAddressAndModify(b.Index(), bs.GetName());
         address_s |= (u32)regs.pcmhi << 16;
         mem.DataWrite(address_d, mem.ProgramRead(address_s));
+        instruction_cycles = Cycles::ProgramReadToData;
     }
     void movpdw(Ax a) {
         u32 address = GetAcc(a.GetName()) & 0x3FFFF; // no saturation
@@ -1555,6 +1599,7 @@ public:
         u16 h = mem.ProgramRead(address);
         u16 l = mem.ProgramRead(address + 1);
         SetPC(l | ((u32)h << 16));
+        instruction_cycles = Cycles::ProgramReadJump;
     }
 
     void mov(Ab a, Ab b) {
@@ -1909,10 +1954,12 @@ public:
     void mov_pc(Ax a) {
         u64 value = GetAcc(a.GetName());
         SetPC(value & 0xFFFFFFFF);
+        instruction_cycles = Cycles::IndirectBranch;
     }
     void mov_pc(Bx a) {
         u64 value = GetAcc(a.GetName());
         SetPC(value & 0xFFFFFFFF);
+        instruction_cycles = Cycles::IndirectBranch;
     }
 
     void mov_mixp_to(Bx b) {
@@ -2841,6 +2888,8 @@ protected:
     RegisterState& regs;
     Memory& mem;
     bool idle = false;
+    u32 instruction_cycles = 0;
+    u32 extra_cycles = 0;
 
 private:
 

@@ -1,9 +1,12 @@
 #pragma once
 #include <atomic>
+#include <vector>
 #include "core_timing.h"
+#include "cycles.h"
 #include "decoder.h"
 #include "execution_backend.h"
 #include "instruction_semantics.h"
+#include "interrupt_requests.h"
 #include "memory_interface.h"
 
 namespace Teakra {
@@ -17,55 +20,30 @@ public:
 
     void Run(u64 cycles) {
         idle = false;
-        for (u64 i = 0; i < cycles; ++i) {
-            if (idle) {
-                u64 skipped = core_timing.Skip(cycles - i - 1);
-                i += skipped;
+        // Cycles that the previous Run went over are taken from this one.
+        s64 remaining = static_cast<s64>(cycles) - overrun;
+        while (remaining > 0) {
+            requests.Collect();
+            // Skipping while a request is on its way would delay its interrupt.
+            if (idle && !requests.Any()) {
+                u64 skipped = core_timing.Skip(remaining - 1);
+                remaining -= skipped;
 
                 // Skip additional tick so to let components fire interrupts
-                if (i < cycles - 1) {
-                    ++i;
+                if (remaining > 1) {
+                    --remaining;
                     core_timing.Tick();
                 }
+                requests.Collect();
             }
 
-            for (std::size_t i = 0; i < 3; ++i) {
-                if (interrupt_pending[i].exchange(false)) {
-                    regs.ip[i] = 1;
-                }
-            }
+            const u32 step_cycles = Step() + mem.TakeMmioAccesses() * Cycles::MmioAccess;
+            core_timing.Tick(step_cycles);
+            remaining -= step_cycles;
 
-            if (vinterrupt_pending.exchange(false)) {
-                regs.ipv = 1;
-            }
-
-            u16 opcode = mem.ProgramRead((regs.pc++) | (regs.prpage << 18));
-            auto& decoder = decoders[opcode];
-            u16 expand_value = 0;
-            if (decoder.NeedExpansion()) {
-                expand_value = mem.ProgramRead((regs.pc++) | (regs.prpage << 18));
-            }
-
-            if (regs.rep) {
-                if (regs.repc == 0) {
-                    regs.rep = false;
-                } else {
-                    --regs.repc;
-                    --regs.pc;
-                }
-            }
-
-            if (regs.lp && regs.bkrep_stack[regs.bcn - 1].end + 1 == regs.pc) {
-                if (regs.bkrep_stack[regs.bcn - 1].lc == 0) {
-                    --regs.bcn;
-                    regs.lp = regs.bcn != 0;
-                } else {
-                    --regs.bkrep_stack[regs.bcn - 1].lc;
-                    regs.pc = regs.bkrep_stack[regs.bcn - 1].start;
-                }
-            }
-
-            decoder.call(*this, opcode, expand_value);
+            // Requests raised while this instruction ran start counting after it.
+            DeliverRequests(requests.Advance(step_cycles));
+            requests.Collect();
 
             // I am not sure if a single-instruction loop is interruptable and how it is handled,
             // so just disable interrupt for it for now.
@@ -91,31 +69,89 @@ public:
                     PushPC();
                     regs.pc = vinterrupt_address;
                     idle = false;
+                    interrupt_handled = true;
                     if (vinterrupt_context_switch) {
                         ContextStore();
                     }
                 }
+                if (interrupt_handled) {
+                    core_timing.Tick(Cycles::InterruptEntry);
+                    remaining -= Cycles::InterruptEntry;
+                }
             }
+        }
+        overrun = -remaining;
+    }
 
-            core_timing.Tick();
+    void DeliverRequests(u32 arrived) {
+        for (u32 i = 0; i < 3; ++i) {
+            if (arrived & (1u << i)) {
+                regs.ip[i] = 1;
+            }
+        }
+        if (arrived & (1u << InterruptRequests::Vectored)) {
+            regs.ipv = 1;
         }
     }
 
-    void SignalInterrupt(u32 i) {
-        interrupt_pending[i] = true;
+    void ClearOverrun() {
+        overrun = 0;
     }
-    void SignalVectoredInterrupt(u32 address, bool context_switch) {
+
+    void ResetInterruptRequests() {
+        requests.Reset();
+    }
+
+    // Executes one instruction without interrupts or timing. Returns its cycles, not counting MMIO
+    // accesses, which MemoryInterface counts.
+    u32 Step() {
+        instruction_cycles = 0;
+        extra_cycles = 0;
+        u16 opcode = mem.ProgramRead((regs.pc++) | (regs.prpage << 18));
+        auto& decoder = decoders[opcode];
+        u16 expand_value = 0;
+        if (decoder.NeedExpansion()) {
+            expand_value = mem.ProgramRead((regs.pc++) | (regs.prpage << 18));
+        }
+
+        if (regs.rep) {
+            if (regs.repc == 0) {
+                regs.rep = false;
+            } else {
+                --regs.repc;
+                --regs.pc;
+            }
+        }
+
+        if (regs.lp && regs.bkrep_stack[regs.bcn - 1].end + 1 == regs.pc) {
+            if (regs.bkrep_stack[regs.bcn - 1].lc == 0) {
+                --regs.bcn;
+                regs.lp = regs.bcn != 0;
+            } else {
+                --regs.bkrep_stack[regs.bcn - 1].lc;
+                regs.pc = regs.bkrep_stack[regs.bcn - 1].start;
+            }
+        }
+
+        decoder.call(*this, opcode, expand_value);
+        return (instruction_cycles ? instruction_cycles : (decoder.NeedExpansion() ? 2 : 1)) +
+               extra_cycles;
+    }
+
+    void SignalInterrupt(u32 i, s32 source_delay = 0) {
+        requests.Signal(i, source_delay);
+    }
+    void SignalVectoredInterrupt(u32 address, bool context_switch, s32 source_delay = 0) {
         vinterrupt_address = address;
-        vinterrupt_pending = true;
         vinterrupt_context_switch = context_switch;
+        requests.Signal(InterruptRequests::Vectored, source_delay);
     }
 
     ExecutionState CaptureState() const {
         ExecutionState state;
         state.idle = idle;
-        for (std::size_t i = 0; i < interrupt_pending.size(); ++i)
-            state.interrupt_pending[i] = interrupt_pending[i].load(std::memory_order_relaxed);
-        state.vectored_pending = vinterrupt_pending.load(std::memory_order_relaxed);
+        state.overrun = overrun;
+        state.requests = requests.CaptureState();
         state.vectored_context_switch = vinterrupt_context_switch.load(std::memory_order_relaxed);
         state.vectored_address = vinterrupt_address.load(std::memory_order_relaxed);
         return state;
@@ -123,19 +159,19 @@ public:
 
     void RestoreState(const ExecutionState& state) {
         idle = state.idle;
-        for (std::size_t i = 0; i < interrupt_pending.size(); ++i)
-            interrupt_pending[i].store(state.interrupt_pending[i], std::memory_order_relaxed);
-        vinterrupt_pending.store(state.vectored_pending, std::memory_order_relaxed);
+        overrun = state.overrun;
+        requests.RestoreState(state.requests);
         vinterrupt_context_switch.store(state.vectored_context_switch, std::memory_order_relaxed);
         vinterrupt_address.store(state.vectored_address, std::memory_order_relaxed);
     }
 
 private:
     CoreTiming& core_timing;
-    std::array<std::atomic<bool>, 3> interrupt_pending{{false, false, false}};
-    std::atomic<bool> vinterrupt_pending{false};
+
+    InterruptRequests requests;
     std::atomic<bool> vinterrupt_context_switch{false};
     std::atomic<u32> vinterrupt_address{0};
+    s64 overrun = 0;
     inline static const std::vector<Matcher<Semantics>> decoders = GetDecoderTable<Semantics>();
 };
 

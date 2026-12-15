@@ -1,12 +1,12 @@
 #include <catch.hpp>
+#include <limits>
 #include "../src/timer.h"
 
 struct TimerTestEnvironment {
-    Teakra::CoreTiming core_timing;
-    Teakra::Timer timer{core_timing};
+    Teakra::Timer timer;
     int interrupt_counter = 0;
     TimerTestEnvironment() {
-        timer.SetInterruptHandler([&]() { interrupt_counter++; });
+        timer.SetInterruptHandler([&](u64) { interrupt_counter++; });
     }
 };
 
@@ -23,8 +23,8 @@ TEST_CASE("Single mode", "[timer]") {
     REQUIRE(env.interrupt_counter == 0);
     REQUIRE(env.timer.GetMaxSkip() == 4);
 
-    env.timer.Tick();
-    env.timer.Tick();
+    env.timer.Tick(1);
+    env.timer.Tick(1);
 
     REQUIRE(env.timer.counter_low == 3);
     REQUIRE(env.timer.counter_high == 0);
@@ -38,24 +38,24 @@ TEST_CASE("Single mode", "[timer]") {
     REQUIRE(env.timer.GetMaxSkip() == 0);
 
     env.timer.pause = 1;
-    env.timer.Tick();
+    env.timer.Tick(1);
     REQUIRE(env.timer.counter_low == 1);
     REQUIRE(env.timer.counter_high == 0);
     REQUIRE(env.interrupt_counter == 0);
-    REQUIRE(env.timer.GetMaxSkip() == Teakra::CoreTiming::Callbacks::Infinity);
+    REQUIRE(env.timer.GetMaxSkip() == std::numeric_limits<u64>::max());
 
     env.timer.pause = 0;
-    env.timer.Tick();
+    env.timer.Tick(1);
     REQUIRE(env.timer.counter_low == 0);
     REQUIRE(env.timer.counter_high == 0);
     REQUIRE(env.interrupt_counter == 1);
-    REQUIRE(env.timer.GetMaxSkip() == Teakra::CoreTiming::Callbacks::Infinity);
+    REQUIRE(env.timer.GetMaxSkip() == std::numeric_limits<u64>::max());
 
-    env.timer.Tick();
+    env.timer.Tick(1);
     REQUIRE(env.timer.counter_low == 0);
     REQUIRE(env.timer.counter_high == 0);
     REQUIRE(env.interrupt_counter == 1);
-    REQUIRE(env.timer.GetMaxSkip() == Teakra::CoreTiming::Callbacks::Infinity);
+    REQUIRE(env.timer.GetMaxSkip() == std::numeric_limits<u64>::max());
 }
 
 TEST_CASE("Auto restart mode", "[timer]") {
@@ -71,8 +71,8 @@ TEST_CASE("Auto restart mode", "[timer]") {
     REQUIRE(env.interrupt_counter == 0);
     REQUIRE(env.timer.GetMaxSkip() == 0x12340004);
 
-    env.timer.Tick();
-    env.timer.Tick();
+    env.timer.Tick(1);
+    env.timer.Tick(1);
 
     REQUIRE(env.timer.counter_low == 3);
     REQUIRE(env.timer.counter_high == 0x1234);
@@ -86,20 +86,20 @@ TEST_CASE("Auto restart mode", "[timer]") {
     REQUIRE(env.timer.GetMaxSkip() == 0);
 
     env.timer.pause = 1;
-    env.timer.Tick();
+    env.timer.Tick(1);
     REQUIRE(env.timer.counter_low == 1);
     REQUIRE(env.timer.counter_high == 0);
     REQUIRE(env.interrupt_counter == 0);
-    REQUIRE(env.timer.GetMaxSkip() == Teakra::CoreTiming::Callbacks::Infinity);
+    REQUIRE(env.timer.GetMaxSkip() == std::numeric_limits<u64>::max());
 
     env.timer.pause = 0;
-    env.timer.Tick();
+    env.timer.Tick(1);
     REQUIRE(env.timer.counter_low == 0);
     REQUIRE(env.timer.counter_high == 0);
     REQUIRE(env.interrupt_counter == 1);
     REQUIRE(env.timer.GetMaxSkip() == 0x12340005);
 
-    env.timer.Tick();
+    env.timer.Tick(1);
     REQUIRE(env.timer.counter_low == 5);
     REQUIRE(env.timer.counter_high == 0x1234);
     REQUIRE(env.interrupt_counter == 1);
@@ -128,8 +128,8 @@ TEST_CASE("Free running mode", "[timer]") {
     REQUIRE(env.interrupt_counter == 0);
     REQUIRE(env.timer.GetMaxSkip() == 0x12340004);
 
-    env.timer.Tick();
-    env.timer.Tick();
+    env.timer.Tick(1);
+    env.timer.Tick(1);
 
     REQUIRE(env.timer.counter_low == 3);
     REQUIRE(env.timer.counter_high == 0x1234);
@@ -143,20 +143,20 @@ TEST_CASE("Free running mode", "[timer]") {
     REQUIRE(env.timer.GetMaxSkip() == 0);
 
     env.timer.pause = 1;
-    env.timer.Tick();
+    env.timer.Tick(1);
     REQUIRE(env.timer.counter_low == 1);
     REQUIRE(env.timer.counter_high == 0);
     REQUIRE(env.interrupt_counter == 0);
-    REQUIRE(env.timer.GetMaxSkip() == Teakra::CoreTiming::Callbacks::Infinity);
+    REQUIRE(env.timer.GetMaxSkip() == std::numeric_limits<u64>::max());
 
     env.timer.pause = 0;
-    env.timer.Tick();
+    env.timer.Tick(1);
     REQUIRE(env.timer.counter_low == 0);
     REQUIRE(env.timer.counter_high == 0);
     REQUIRE(env.interrupt_counter == 1);
     REQUIRE(env.timer.GetMaxSkip() == 0xFFFFFFFF);
 
-    env.timer.Tick();
+    env.timer.Tick(1);
     REQUIRE(env.timer.counter_low == 0xFFFF);
     REQUIRE(env.timer.counter_high == 0xFFFF);
     REQUIRE(env.interrupt_counter == 1);
@@ -174,21 +174,21 @@ TEST_CASE("Event counting restart mode", "[timer]") {
     REQUIRE(env.timer.counter_low == 5);
     REQUIRE(env.timer.counter_high == 0);
     REQUIRE(env.interrupt_counter == 0);
-    REQUIRE(env.timer.GetMaxSkip() == Teakra::CoreTiming::Callbacks::Infinity);
+    REQUIRE(env.timer.GetMaxSkip() == std::numeric_limits<u64>::max());
 
-    env.timer.Tick();
+    env.timer.Tick(1);
 
     REQUIRE(env.timer.counter_low == 5);
     REQUIRE(env.timer.counter_high == 0);
     REQUIRE(env.interrupt_counter == 0);
-    REQUIRE(env.timer.GetMaxSkip() == Teakra::CoreTiming::Callbacks::Infinity);
+    REQUIRE(env.timer.GetMaxSkip() == std::numeric_limits<u64>::max());
 
     env.timer.TickEvent();
 
     REQUIRE(env.timer.counter_low == 4);
     REQUIRE(env.timer.counter_high == 0);
     REQUIRE(env.interrupt_counter == 0);
-    REQUIRE(env.timer.GetMaxSkip() == Teakra::CoreTiming::Callbacks::Infinity);
+    REQUIRE(env.timer.GetMaxSkip() == std::numeric_limits<u64>::max());
 
     env.timer.pause = 1;
     env.timer.TickEvent();
@@ -196,7 +196,7 @@ TEST_CASE("Event counting restart mode", "[timer]") {
     REQUIRE(env.timer.counter_low == 4);
     REQUIRE(env.timer.counter_high == 0);
     REQUIRE(env.interrupt_counter == 0);
-    REQUIRE(env.timer.GetMaxSkip() == Teakra::CoreTiming::Callbacks::Infinity);
+    REQUIRE(env.timer.GetMaxSkip() == std::numeric_limits<u64>::max());
 
     env.timer.pause = 0;
     env.timer.TickEvent();
@@ -206,19 +206,19 @@ TEST_CASE("Event counting restart mode", "[timer]") {
     REQUIRE(env.timer.counter_low == 1);
     REQUIRE(env.timer.counter_high == 0);
     REQUIRE(env.interrupt_counter == 0);
-    REQUIRE(env.timer.GetMaxSkip() == Teakra::CoreTiming::Callbacks::Infinity);
+    REQUIRE(env.timer.GetMaxSkip() == std::numeric_limits<u64>::max());
 
     env.timer.TickEvent();
 
     REQUIRE(env.timer.counter_low == 0);
     REQUIRE(env.timer.counter_high == 0);
     REQUIRE(env.interrupt_counter == 1);
-    REQUIRE(env.timer.GetMaxSkip() == Teakra::CoreTiming::Callbacks::Infinity);
+    REQUIRE(env.timer.GetMaxSkip() == std::numeric_limits<u64>::max());
 
     env.timer.TickEvent();
 
     REQUIRE(env.timer.counter_low == 0);
     REQUIRE(env.timer.counter_high == 0);
     REQUIRE(env.interrupt_counter == 1);
-    REQUIRE(env.timer.GetMaxSkip() == Teakra::CoreTiming::Callbacks::Infinity);
+    REQUIRE(env.timer.GetMaxSkip() == std::numeric_limits<u64>::max());
 }

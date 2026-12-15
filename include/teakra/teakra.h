@@ -24,6 +24,8 @@ struct UserConfig {
     // DSP memory. By default set to nullptr. If it stays nullptr then Teakra will create its own
     // DSP memory and retain ownership of it. Otherwise, the user will own it.
     std::uint8_t* dsp_memory = nullptr;
+    // Use the x86-64 JIT. Ignored when IsJitSupported() is false.
+    bool use_jit = false;
 };
 
 static constexpr std::uint32_t DspMemorySize = 0x80000;
@@ -33,7 +35,11 @@ public:
     Teakra(const UserConfig& config);
     ~Teakra();
 
+    // Whether the JIT is built in and the host CPU can run it.
+    static bool IsJitSupported();
+
     void Reset();
+    void ClearOverrun();
 
     // Stop execution while capturing or restoring state. Host callbacks remain bound locally.
     std::vector<std::uint8_t> SaveState();

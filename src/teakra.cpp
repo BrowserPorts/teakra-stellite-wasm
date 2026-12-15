@@ -1,9 +1,11 @@
+#include <algorithm>
 #include <array>
 #include <cstring>
 #include "ahbm.h"
 #include "apbp.h"
 #include "btdmp.h"
 #include "core_timing.h"
+#include "cycles.h"
 #include "dma.h"
 #include "icu.h"
 #include "memory_interface.h"
@@ -18,27 +20,35 @@
 namespace Teakra {
 
 struct Teakra::Impl {
-    CoreTiming core_timing;
+    std::array<Timer, 2> timer{};
+    std::array<Btdmp, 2> btdmp{};
+    CoreTiming core_timing{timer, btdmp};
     SharedMemory shared_memory;
     MemoryInterfaceUnit miu;
     ICU icu;
     Apbp apbp_from_cpu, apbp_from_dsp;
-    std::array<Timer, 2> timer{{{core_timing}, {core_timing}}};
     Ahbm ahbm;
     Dma dma{shared_memory, ahbm};
-    std::array<Btdmp, 2> btdmp{{{core_timing}, {core_timing}}};
     MMIORegion mmio{miu, icu, apbp_from_cpu, apbp_from_dsp, timer, dma, ahbm, btdmp};
     MemoryInterface memory_interface{shared_memory, miu};
-    Processor processor{core_timing, memory_interface};
+    Processor processor;
 
-    Impl(u8* dsp_memory) : shared_memory{dsp_memory} {
+    Impl(u8* dsp_memory, bool use_jit)
+        : shared_memory{dsp_memory}, processor{core_timing, memory_interface, use_jit} {
         memory_interface.SetMMIO(mmio);
         using namespace std::placeholders;
-        icu.SetInterruptHandler(std::bind(&Processor::SignalInterrupt, &processor, _1),
-                                std::bind(&Processor::SignalVectoredInterrupt, &processor, _1, _2));
+        icu.SetInterruptHandler(
+            std::bind(&Processor::SignalInterrupt, &processor, _1, _2),
+            std::bind(&Processor::SignalVectoredInterrupt, &processor, _1, _2, _3));
 
-        timer[0].SetInterruptHandler([this]() { icu.TriggerSingle(0xA); });
-        timer[1].SetInterruptHandler([this]() { icu.TriggerSingle(0x9); });
+        const auto timer_delay = [](u64 late) {
+            return static_cast<s32>(Cycles::TimerSignal) -
+                   static_cast<s32>(std::min<u64>(late, 0x10000));
+        };
+        timer[0].SetInterruptHandler(
+            [this, timer_delay](u64 late) { icu.TriggerSingle(0xA, timer_delay(late)); });
+        timer[1].SetInterruptHandler(
+            [this, timer_delay](u64 late) { icu.TriggerSingle(0x9, timer_delay(late)); });
 
         apbp_from_cpu.SetDataHandler(0, [this]() { icu.TriggerSingle(0xE); });
         apbp_from_cpu.SetDataHandler(1, [this]() { icu.TriggerSingle(0xE); });
@@ -54,9 +64,9 @@ struct Teakra::Impl {
     void Serialize(StateArchive& ar) {
         std::array<u8, 8> magic{'T', 'E', 'A', 'K', 'S', 'T', 'A', 'T'};
         const auto expected_magic = magic;
-        u32 version = 1;
+        u32 version = 2;
         ar(magic, version);
-        if (magic != expected_magic || version != 1)
+        if (magic != expected_magic || version != 2)
             throw std::invalid_argument("Unsupported DSP snapshot format");
         ar(shared_memory, miu, icu, apbp_from_cpu, apbp_from_dsp, timer, ahbm, dma, btdmp, mmio,
            processor);
@@ -77,7 +87,8 @@ struct Teakra::Impl {
     }
 };
 
-Teakra::Teakra(const UserConfig& config) : impl(std::make_unique<Impl>(config.dsp_memory)) {}
+Teakra::Teakra(const UserConfig& config)
+    : impl(std::make_unique<Impl>(config.dsp_memory, config.use_jit)) {}
 Teakra::~Teakra() = default;
 
 std::vector<std::uint8_t> Teakra::SaveState() {
@@ -90,7 +101,7 @@ std::vector<std::uint8_t> Teakra::SaveState() {
 void Teakra::LoadState(const std::vector<std::uint8_t>& state) {
     // Validate the entire payload before changing live state or externally owned RAM.
     {
-        Impl validation(nullptr);
+        Impl validation(nullptr, false);
         StateArchive ar(state);
         validation.Serialize(ar);
         ar.Finish();
@@ -100,8 +111,16 @@ void Teakra::LoadState(const std::vector<std::uint8_t>& state) {
     ar.Finish();
 }
 
+bool Teakra::IsJitSupported() {
+    return Processor::IsJitSupported();
+}
+
 void Teakra::Reset() {
     impl->Reset();
+}
+
+void Teakra::ClearOverrun() {
+    impl->processor.ClearOverrun();
 }
 
 uint8_t* Teakra::GetDspMemory() {

@@ -2,11 +2,15 @@
 #include <cstdio>
 #include <iomanip>
 #include <memory>
+#include <string_view>
 #include <teakra/disassembler.h>
 #include <teakra/teakra.h>
 #include "register.h"
 #include "../instruction_exception.h"
 #include "../test.h"
+#ifdef TEAKRA_ENABLE_JIT
+#include "../jit_x64.h"
+#endif
 
 std::string Flag16ToString(u16 value, const char* symbols) {
     std::string result = symbols;
@@ -18,8 +22,15 @@ std::string Flag16ToString(u16 value, const char* symbols) {
 }
 
 int main(int argc, char** argv) {
+    bool use_jit = false;
+    if (argc >= 2 && std::string_view(argv[1]) == "--jit") {
+        use_jit = true;
+        ++argv;
+        --argc;
+    }
+
     if (argc < 2) {
-        std::fprintf(stderr, "A filename argument must be provided. Exiting...\n");
+        std::fprintf(stderr, "Usage: test_verifier [--jit] <file>. Exiting...\n");
         return -1;
     }
 
@@ -33,6 +44,27 @@ int main(int argc, char** argv) {
     Teakra::Teakra dsp{Teakra::UserConfig{}};
     auto& regs = dsp.GetRegisterState();
     auto& memory_interface = dsp;
+#ifdef TEAKRA_ENABLE_JIT
+    std::array<Teakra::Timer, 2> jit_timer{};
+    std::array<Teakra::Btdmp, 2> jit_btdmp{};
+    Teakra::CoreTiming jit_core_timing{jit_timer, jit_btdmp};
+    Teakra::SharedMemory jit_shared_memory;
+    Teakra::MemoryInterfaceUnit jit_miu;
+    Teakra::MemoryInterface jit_memory_interface{jit_shared_memory, jit_miu};
+    Teakra::RegisterState jit_regs;
+    Teakra::Interpreter jit_interpreter(jit_core_timing, jit_regs, jit_memory_interface);
+    std::unique_ptr<Teakra::EmitX64> jit;
+    if (use_jit) {
+        jit = std::make_unique<Teakra::EmitX64>(jit_core_timing, jit_memory_interface,
+                                                jit_interpreter, jit_regs);
+        jit->max_block_instructions = 1;
+    }
+#else
+    if (use_jit) {
+        std::fprintf(stderr, "The JIT is not built in. Exiting...\n");
+        return -3;
+    }
+#endif
 
     int i = 0;
     int passed = 0;
@@ -43,6 +75,11 @@ int main(int argc, char** argv) {
         if (std::fread(&test_case, sizeof(test_case), 1, file.get()) == 0) {
             break;
         }
+#ifdef TEAKRA_ENABLE_JIT
+        if (jit) {
+            jit->SaveState();
+        }
+#endif
         regs.Reset();
         regs.a = test_case.before.a;
         regs.b = test_case.before.b;
@@ -88,7 +125,36 @@ int main(int argc, char** argv) {
         bool pass = true;
         bool skip = false;
         try {
+            // Each case is one instruction, so its extra cycles must not carry into the next case.
+            dsp.ClearOverrun();
+#ifdef TEAKRA_ENABLE_JIT
+            if (jit) {
+                jit_regs = regs;
+                for (u16 offset = 0; offset < TestSpaceSize; ++offset) {
+                    jit_memory_interface.DataWrite(TestSpaceX + offset,
+                                                   test_case.before.test_space_x[offset]);
+                    jit_memory_interface.DataWrite(TestSpaceY + offset,
+                                                   test_case.before.test_space_y[offset]);
+                }
+                jit_memory_interface.ProgramWrite(0, test_case.opcode);
+                jit_memory_interface.ProgramWrite(1, test_case.expand);
+                jit_interpreter.ClearOverrun();
+                jit->ClearOverrun();
+                jit->Run(1);
+                jit->SaveState();
+                regs = jit_regs;
+                for (u16 offset = 0; offset < TestSpaceSize; ++offset) {
+                    memory_interface.DataWrite(TestSpaceX + offset,
+                                               jit_memory_interface.DataRead(TestSpaceX + offset));
+                    memory_interface.DataWrite(TestSpaceY + offset,
+                                               jit_memory_interface.DataRead(TestSpaceY + offset));
+                }
+            } else {
+                dsp.Run(1);
+            }
+#else
             dsp.Run(1);
+#endif
             auto Check40 = [&](const char* name, u64 expected, u64 actual) {
                 if (expected != actual) {
                     std::printf("Mismatch: %s: %010" PRIx64 " != %010" PRIx64 "\n", name,
@@ -247,6 +313,12 @@ int main(int argc, char** argv) {
     }
 
     std::printf("%d / %d passed, %d skipped\n", passed, total, skipped);
+#ifdef TEAKRA_ENABLE_JIT
+    if (jit) {
+        std::printf("%llu cases ran in the interpreter fallback\n",
+                    static_cast<unsigned long long>(jit->fallback_count));
+    }
+#endif
 
     if (passed < total) {
         return 1;

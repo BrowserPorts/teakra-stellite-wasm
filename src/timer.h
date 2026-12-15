@@ -3,15 +3,12 @@
 #include <functional>
 #include <utility>
 #include "common_types.h"
-#include "core_timing.h"
 #include "state_archive.h"
 
 namespace Teakra {
 
-class Timer : public CoreTiming::Callbacks {
+class Timer {
 public:
-    Timer(CoreTiming& core_timing);
-
     enum class CountMode : u16 {
         Single = 0,
         AutoRestart = 1,
@@ -27,10 +24,11 @@ public:
     void Reset();
 
     void Restart();
-    void Tick() override;
     void TickEvent();
-    u64 GetMaxSkip() const override;
-    void Skip(u64 ticks) override;
+
+    void Tick(u64 ticks);
+    u64 GetMaxSkip() const;
+    void Skip(u64 ticks);
 
     u16 update_mmio = 0;
     u16 pause = 0;
@@ -43,12 +41,12 @@ public:
     u16 counter_high = 0;
     u16 counter_low = 0;
 
-    void SetInterruptHandler(std::function<void()> handler) {
+    void SetInterruptHandler(std::function<void(u64)> handler) {
         interrupt_handler = std::move(handler);
     }
 
 private:
-    std::function<void()> interrupt_handler;
+    std::function<void(u64)> interrupt_handler;
 
     void UpdateMMIO();
 

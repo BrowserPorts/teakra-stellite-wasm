@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <limits>
 #include "crash.h"
 #include "timer.h"
 
@@ -24,26 +26,33 @@ void Timer::Restart() {
     }
 }
 
-void Timer::Tick() {
+void Timer::Tick(u64 ticks) {
     ASSERT(static_cast<u16>(count_mode) < 4);
     ASSERT(scale == 0);
     if (pause)
         return;
     if (count_mode == CountMode::EventCount)
         return;
-    if (counter == 0) {
-        if (count_mode == CountMode::AutoRestart) {
-            Restart();
-        } else if (count_mode == CountMode::FreeRunning) {
-            counter = 0xFFFFFFFF;
-            UpdateMMIO();
+    while (ticks > 0) {
+        if (counter == 0) {
+            if (count_mode == CountMode::AutoRestart) {
+                counter = ((u32)start_high << 16) | start_low;
+            } else if (count_mode == CountMode::FreeRunning) {
+                counter = 0xFFFFFFFF;
+            } else {
+                break;
+            }
+            --ticks;
+            continue;
         }
-    } else {
-        --counter;
-        UpdateMMIO();
-        if (counter == 0)
-            interrupt_handler();
+        const u64 step = std::min<u64>(ticks, counter);
+        counter -= static_cast<u32>(step);
+        ticks -= step;
+        if (counter == 0) {
+            interrupt_handler(ticks);
+        }
     }
+    UpdateMMIO();
 }
 
 void Timer::TickEvent() {
@@ -56,7 +65,7 @@ void Timer::TickEvent() {
     --counter;
     UpdateMMIO();
     if (counter == 0)
-        interrupt_handler();
+        interrupt_handler(0);
 }
 
 void Timer::UpdateMMIO() {
@@ -68,15 +77,15 @@ void Timer::UpdateMMIO() {
 
 u64 Timer::GetMaxSkip() const {
     if (pause || count_mode == CountMode::EventCount)
-        return Infinity;
+        return std::numeric_limits<u64>::max();
 
     if (counter == 0) {
         if (count_mode == CountMode::AutoRestart) {
             return ((u32)start_high << 16) | start_low;
         } else if (count_mode == CountMode::FreeRunning) {
-            return 0xFFFFFFFF;
+            return std::numeric_limits<u32>::max();
         } else /*Single*/ {
-            return Infinity;
+            return std::numeric_limits<u64>::max();
         }
     }
 
@@ -92,7 +101,7 @@ void Timer::Skip(u64 ticks) {
         if (count_mode == CountMode::AutoRestart) {
             reset = ((u32)start_high << 16) | start_low;
         } else if (count_mode == CountMode::FreeRunning) {
-            reset = 0xFFFFFFFF;
+            reset = std::numeric_limits<u32>::max();
         } else {
             return;
         }
@@ -104,10 +113,6 @@ void Timer::Skip(u64 ticks) {
     }
 
     UpdateMMIO();
-}
-
-Timer::Timer(CoreTiming& core_timing) {
-    core_timing.RegisterCallbacks(this);
 }
 
 } // namespace Teakra

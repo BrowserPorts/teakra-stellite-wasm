@@ -13,6 +13,7 @@ add_library(teakra
     btdmp.h
     common_types.h
     crash.h
+    cycles.h
     decoder.h
     disassembler.cpp
     dma.cpp
@@ -26,6 +27,7 @@ add_library(teakra
     instruction_exception.h
     instruction_semantics.h
     interpreter.h
+    interrupt_requests.h
     matcher.h
     memory_interface.cpp
     memory_interface.h
@@ -45,6 +47,19 @@ add_library(teakra
 
 if(TEAKRA_NATIVE_EXECUTION_BACKEND)
     target_sources(teakra PRIVATE execution_native.cpp)
+endif()
+
+if (TEAKRA_ENABLE_JIT)
+    target_sources(teakra PRIVATE
+        bit_field.h
+        jit_regs.h
+        jit_x64.cpp
+        jit_x64.h
+        swap.h
+        xbyak_abi.h
+    )
+    target_compile_definitions(teakra PRIVATE TEAKRA_ENABLE_JIT)
+    target_link_libraries(teakra PRIVATE $<BUILD_INTERFACE:xbyak::xbyak>)
 endif()
 
 create_target_directory_groups(teakra)

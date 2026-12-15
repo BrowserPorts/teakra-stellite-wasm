@@ -15,17 +15,28 @@ public:
         interpreter.Run(cycles);
     }
 
-    void SignalInterrupt(u32 index) override {
-        interpreter.SignalInterrupt(index);
+    void Reset() override {
+        interpreter.ClearOverrun();
+        interpreter.ResetInterruptRequests();
     }
 
-    void SignalVectoredInterrupt(u32 address, bool context_switch) override {
-        interpreter.SignalVectoredInterrupt(address, context_switch);
+    void ClearOverrun() override {
+        interpreter.ClearOverrun();
+    }
+
+    void SignalInterrupt(u32 index, s32 source_delay = 0) override {
+        interpreter.SignalInterrupt(index, source_delay);
+    }
+
+    void SignalVectoredInterrupt(u32 address, bool context_switch,
+                                 s32 source_delay = 0) override {
+        interpreter.SignalVectoredInterrupt(address, context_switch, source_delay);
     }
 
     ExecutionState CaptureState() const override {
         return interpreter.CaptureState();
     }
+
     void RestoreState(const ExecutionState& state) override {
         interpreter.RestoreState(state);
     }
